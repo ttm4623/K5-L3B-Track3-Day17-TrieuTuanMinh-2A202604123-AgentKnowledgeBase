@@ -81,6 +81,18 @@ def _context(evidence: dict[str, dict]) -> str:
 
 
 # --------------------------------------------------------------------------- agent
+def _extract_json_dict(text: str) -> dict | None:
+    m = re.search(r"```(?:json)?\s*([\s\S]*?)```", text or "", re.I)
+    s = (m.group(1) if m else (text or "")).strip()
+    i, j = s.find("{"), s.rfind("}")
+    if i == -1 or j <= i:
+        return None
+    try:
+        obj = json.loads(s[i : j + 1])
+    except json.JSONDecodeError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
 def _parse_verdict(raw: str) -> dict:
     fallback = {"sufficient": False, "missing": "", "action": "answer", "arg": ""}
     obj = _extract_json_dict(raw if isinstance(raw, str) else str(raw))
