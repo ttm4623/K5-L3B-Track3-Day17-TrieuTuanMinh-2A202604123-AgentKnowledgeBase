@@ -2,7 +2,7 @@
 
 > Sao chép tệp này thành `REPORT.md` ở gốc repo. Tối đa 4 trang. Mỗi nhận định nên dẫn về một con số hoặc một câu hỏi cụ thể (`q11`, `q14`…).
 
-**Họ tên:** Triệu Tuấn Minh · **MSSV:** 2A202604123 · **Provider / model:** `LLM_PROVIDER=…`, `MODEL_STRONG=…`, `MODEL_FAST=…`
+**Họ tên:** Triệu Tuấn Minh · **MSSV:** 2A202604123 · **Provider / model:** `LLM_PROVIDER=openai`, `MODEL_STRONG=gemini-3.5-flash-lite`, `MODEL_FAST=gemini-3.5-flash-lite`
 
 ## 0. Đọc repo (mục 0.1)
 

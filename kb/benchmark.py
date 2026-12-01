@@ -168,7 +168,7 @@ def run(systems: list[str], ids: list[str] | None = None) -> None:
         done = {(r["system"], r["id"]) for r in map(json.loads, RESULTS.read_text().splitlines())}
     jobs = [(s, q) for s in systems for q in questions if (s, q["id"]) not in done]
     print(f"{len(jobs)} runs to do ({len(done)} already in {RESULTS.name}), {config.WORKERS} workers")
-    with RESULTS.open("a") as f:
+    with RESULTS.open("a", encoding="utf-8") as f:
         for i, row in enumerate(llm.imap(lambda job: run_one(job[0], table[job[0]], job[1]), jobs), 1):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
