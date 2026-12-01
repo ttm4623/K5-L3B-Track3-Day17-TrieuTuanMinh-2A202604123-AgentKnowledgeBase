@@ -82,6 +82,8 @@ def _context(evidence: dict[str, dict]) -> str:
 
 
 # --------------------------------------------------------------------------- agent
+_ALLOWED_ACTIONS = {"answer", "search", "open_page", "follow_links"}
+
 def _extract_json_dict(text: str) -> dict | None:
     m = re.search(r"```(?:json)?\s*([\s\S]*?)```", text or "", re.I)
     s = (m.group(1) if m else (text or "")).strip()
