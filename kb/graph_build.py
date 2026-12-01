@@ -232,7 +232,7 @@ def derived_layer(g: nx.MultiDiGraph, min_shared: int = 2) -> None:
             src_slug = d.get("source")
             if not src_slug:
                 continue
-            page_node = f"page:{slug}"
+            page_node = f"page:{src_slug}"
             if page_node not in g:
                 continue
             for ent in (u, v):

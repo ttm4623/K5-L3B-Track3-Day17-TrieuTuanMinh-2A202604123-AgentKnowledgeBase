@@ -81,6 +81,27 @@ def _context(evidence: dict[str, dict]) -> str:
 
 
 # --------------------------------------------------------------------------- agent
+def _parse_verdict(raw: str) -> dict:
+    fallback = {"sufficient": False, "missing": "", "action": "answer", "arg": ""}
+    obj = _extract_json_dict(raw if isinstance(raw, str) else str(raw))
+    if not isinstance(obj, dict):
+        return dict(fallback)
+
+    action = str(obj.get("action") or "").strip()
+    if action not in _ALLOWED_ACTIONS:
+        return dict(fallback)
+
+    sufficient = bool(obj.get("sufficient"))
+    if sufficient:
+        action = "answer"
+
+    return {
+        "sufficient": sufficient,
+        "missing": str(obj.get("missing") or "").strip(),
+        "action": action,
+        "arg": str(obj.get("arg") or "").strip(),
+    }
+
 def judge(question: str, evidence: dict[str, dict], history: list[dict]) -> dict:
     """Ask the fast model for a sufficiency verdict + next action. Always returns a dict with
     keys sufficient (bool), missing (str), action (str), arg (str)."""
