@@ -48,7 +48,15 @@ Nhận xét (2–4 câu): đặc điểm nào làm chunk-level retrieval khó?
 
 | Câu hỏi | Gold page | `fixed` top-6 có gold? | `heading` top-6 có gold? |
 |---|---|---|---|
-| … | … | … | … |
+| q01 (single_hop) | `graph-nexus-integrations-webgl` | 1/1 | 1/1 |
+| q06 (multi_hop) | `…-features-self-links`, `…-features-graph-centrality` | 2/2 | 2/2 |
+| q09 (cross_component) | `…-basics-map-mode`, `…-basics-combos` | 1/2 | 1/2 |
+| q10 (cross_component) | `…-features-3d-view`, `…-basics-map-mode` | 1/2 | 1/2 |
+| q11 (conflict) | `…-features-pdf-export`, `…-about-security`, `…-integrations-third-party-libraries` | 2/3 | 3/3 |
+| q18 (multi_hop) | `…-about-deprecation-process`, `…-installing-upgrading` | 1/2 | 1/2 |
+| **23 câu có gold** | | ≥1 gold: 23/23 · đủ mọi gold: 19/23 | ≥1 gold: 23/23 · đủ mọi gold: 20/23 |
+
+(BM25 only, `k=6`, chunk: `fixed` 499 chunk / `heading` 808 chunk.)
 
 Vì sao breadcrumb và tokenizer tách `camelCase` giúp BM25?
 
@@ -56,22 +64,38 @@ Vì sao breadcrumb và tokenizer tách `camelCase` giúp BM25?
 
 | Câu | Số bước | Chuỗi hành động | Dừng vì |
 |---|---|---|---|
-| (dừng ngay bước 1) | | | |
-| (phải `follow_links`) | | | |
-| q24 hoặc q25 | | | |
+| q01 (dừng ngay bước 1) | 1 | `answer()` | judge: `sufficient=true` |
+| q07 (nhiều bước) | 3 | `search(Degree Closeness Betweenness EigenCentra…)` → `open_page(graph-nexus-features-graph-centrality)` → `answer()` | judge: `sufficient=true` ở bước 3 |
+| q02 | 2 | `open_page(graph-nexus-integrations-webgl)` → `answer()` | judge: `sufficient=true` ở bước 2 |
+| (phải `follow_links`) | – | không xuất hiện trong q01–q12 đã chạy | – |
+| q24 hoặc q25 | – | chưa chạy (hết hạn mức API) | – |
+
+Trong 12 câu đã chạy (q01–q12): 9 câu dừng ở bước 1, q02 dừng ở bước 2, q07 ở bước 3.
+
+Số liệu từ `out/benchmark.md`: flat 1.0 lời gọi / câu, 1057 token vào / 63 token ra; agentic 2.2 lời gọi / câu, 2328 token vào / 92 token ra (agentic mới có 12/25 câu).
 
 Agentic tốn thêm bao nhiêu lời gọi LLM / token so với flat?
 
 ## 4. Compiled wiki
 
 - Dòng `CONFLICT:` tìm được (trích nguyên văn) và kết quả kiểm tra trên trang gốc: …
-- Chi phí index wiki (`out/index_costs.json`): … lời gọi, … token vào / … token ra.
+  - Ví dụ trích từ `data/wiki/dependencies-security.md`: `CONFLICT: Using PDF chart export requires importing PDFKit and optionally SVG-to-PDFKit as third-party plugins [graph-nexus-about-security] vs The PDF writer is built into Nexus and requires no extra dependencies [graph-nexus-features-pdf-export].`
+  - Kiểm tra trên trang gốc: …
+- Tổng quan build: 110 trang → 22 chủ đề, 16 trang gần trùng bị gộp, 15 dòng `CONFLICT:`.
+- Chi phí index wiki (`out/index_costs.json`): 22 lời gọi, 33 314 token vào / 17 914 token ra, 89,4 s LLM, $0,2458 (giá placeholder, xem mục 7).
 
 ## 5. Knowledge graph
 
+Tổng: **644 node / 2510 cạnh** (100 lời gọi LLM, 119 280 token vào / 25 449 token ra, 354,4 s, $0,493 giá placeholder).
+
 | Loại node / quan hệ | Số lượng | Lớp |
 |---|---|---|
-| … | … | … |
+| Node `Page` / `Section` / `Symbol` / `Object` | 110 / 11 / 266 / 11 | deterministic |
+| Node `Option` / `Feature` / `Method` / `Library` / `Value` / `Component` / `Event` / `Mode` | 71 / 52 / 30 / 29 / 25 / 21 / 12 / 6 | llm |
+| `MENTIONS` / `LINKS_TO` / `MEMBER_OF` / `IN_SECTION` / `NEXT` | 434 / 347 / 256 / 110 / 95 | deterministic |
+| `CONFIGURED_BY` / `PART_OF` / `REQUIRES` / `DEFAULT_IS` | 130 / 127 / 79 / 35 | llm |
+| `ALTERNATIVE_TO` / `INCOMPATIBLE_WITH` / `REPLACED_BY` / `IGNORES` | 8 / 7 / 6 / 5 | llm |
+| `MENTIONED_IN` / `RELATED` | 499 / 372 | derived |
 
 - Tỉ lệ triple bị loại: sai ontology …%, sai evidence …%.
 - 3 triple hữu ích nhất: …
@@ -88,6 +112,23 @@ Dán bảng chính từ `out/benchmark.md`:
 
 | system | accuracy | gold-page recall | latency (s) | LLM calls | tokens in / out | cost / q (USD) | errors |
 |---|---|---|---|---|---|---|---|
+| closed_book | 22% | 0% | 3.95 | 1.0 | 41 / 84 | 0.0009 | 0 |
+| flat | 56% | 93% | 5.98 | 1.0 | 1057 / 63 | 0.0027 | 0 |
+| agentic (12/25 câu) | 67% | 89% | 14.42 | 2.2 | 2328 / 92 | 0.0026 | 0 |
+| wiki / graph / hybrid | chưa chạy | | | | | | |
+
+Accuracy theo loại câu:
+
+| type | closed_book | flat | agentic (12/25) |
+|---|---|---|---|
+| aggregation (n=2) | 25% | 50% | 0% |
+| conflict (n=1) | 0% | 0% | 100% |
+| cross_component (n=3) | 33% | 67% | 100% |
+| multi_hop (n=4) | 25% | 75% | 100% |
+| single_hop (n=13) | 15% | 46% | 57% |
+| unanswerable (n=2) | 50% | 100% | – |
+
+> Trạng thái dữ liệu: closed_book 25/25, flat 25/25, agentic 12/25 (q01–q12), wiki/graph/hybrid 0/25. Benchmark dừng vì hết hạn mức miễn phí của Gemini (`gemini-3.5-flash-lite`: 500 request/ngày). Giá token trong cột cost là giá placeholder của repo (strong 2 / 10, fast 0.1 / 0.5 USD / 1M token), không phải giá Gemini. Cột agentic chỉ tính trên các câu đã chạy, nên chưa so sánh trực tiếp được với flat.
 
 1. Hệ thống thắng ở từng loại câu, và vì sao (1–2 câu cụ thể làm dẫn chứng): …
 2. Recall có giải thích được accuracy không? Trường hợp recall cao mà vẫn sai: …
