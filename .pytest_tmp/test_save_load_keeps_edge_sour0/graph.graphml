@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">
+  <key id="d3" for="edge" attr.name="evidence" attr.type="string" />
+  <key id="d2" for="edge" attr.name="source" attr.type="string" />
+  <key id="d1" for="edge" attr.name="layer" attr.type="string" />
+  <key id="d0" for="edge" attr.name="relation" attr.type="string" />
+  <graph edgedefault="directed">
+    <node id="sym:Chart.layout" />
+    <node id="ent:fixed nodes" />
+    <edge source="sym:Chart.layout" target="ent:fixed nodes" id="0">
+      <data key="d0">IGNORES</data>
+      <data key="d1">llm</data>
+      <data key="d2">b</data>
+      <data key="d3">...</data>
+    </edge>
+  </graph>
+</graphml>
