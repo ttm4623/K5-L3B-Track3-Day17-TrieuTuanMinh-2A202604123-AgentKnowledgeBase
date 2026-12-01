@@ -13,6 +13,7 @@ until the evidence is sufficient or the step budget runs out.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from functools import lru_cache
 
