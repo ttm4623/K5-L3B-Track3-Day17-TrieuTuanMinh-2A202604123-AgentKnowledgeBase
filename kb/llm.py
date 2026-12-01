@@ -270,12 +270,15 @@ def chat(prompt: str, system: str = "You are a helpful assistant.", tier: str = 
 
     fn = _PROVIDERS[provider]
     t0 = time.time()
-    for attempt in range(4):
+    # LLM_RETRIES (default 4 tries): raise it for free tiers with per-minute limits, whose 429s
+    # need more than the default ~20 s of backoff to clear.
+    tries = max(1, int(os.getenv("LLM_RETRIES", "4")))
+    for attempt in range(tries):
         try:
             text, tin, tout = fn(model, system, prompt, max_tokens)
             break
         except Exception as exc:  # retry transient errors with backoff
-            if attempt == 3 or provider == "stub":
+            if attempt == tries - 1 or provider == "stub":
                 raise
             wait = 2 ** attempt * 3
             print(f"  [llm] {type(exc).__name__}: {str(exc)[:120]} -> retry in {wait}s")
