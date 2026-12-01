@@ -89,9 +89,7 @@ def deterministic_layer(g: nx.MultiDiGraph, pages: list[dict]) -> None:
         title = p.get("title", slug)
         section = p.get("section", "")
         page_node = f"page:{slug}"
-
-        if page_node not in g:
-            g.add_node(page_node, type="Page", label=title, title=title, section=section)
+        g.add_node(page_node, type="Page", label=title, title=title, section=section)
 
         if section:
             sec_node = f"section:{section}"
@@ -235,7 +233,6 @@ def derived_layer(g: nx.MultiDiGraph, min_shared: int = 2) -> None:
             if not src_slug:
                 continue
             page_node = f"page:{slug}"
-            g.add_node(page_node, type="Page", label=title, title=title, section=section)
             if page_node not in g:
                 continue
             for ent in (u, v):

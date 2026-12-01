@@ -112,9 +112,9 @@ def judge(question: str, evidence: dict[str, dict], history: list[dict]) -> dict
         }
 
     verdict = _parse_verdict(raw if isinstance(raw, str) else str(raw))
-    if verdict["action"] == "answer" or verdict["sufficient"]:
-            verdict["added"] = 0
-            break
+    if verdict["action"] == "search" and not verdict["arg"]:
+        verdict["arg"] = question
+    return verdict
 
 def answer(question: str, max_steps: int = 4) -> dict:
     """Run the loop. Returns {answer, pages, steps, sufficient, trace, context_tokens}.
@@ -148,6 +148,7 @@ def answer(question: str, max_steps: int = 4) -> dict:
         steps_taken += 1
 
         if verdict["action"] == "answer" or verdict["sufficient"]:
+            verdict["added"] = 0 
             break
 
         action = verdict["action"]
