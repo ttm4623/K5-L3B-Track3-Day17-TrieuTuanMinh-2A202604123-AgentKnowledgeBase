@@ -180,6 +180,25 @@ def _openai(model: str, system: str, prompt: str, max_tokens: int) -> tuple[str,
     return resp.choices[0].message.content or "", u.prompt_tokens, u.completion_tokens
 
 
+def _claude_exe() -> str:
+    """Path of the real claude executable.
+
+    On Windows an npm install puts only claude.cmd on PATH. subprocess cannot start a bare
+    "claude" there, and going through the .cmd shim would let cmd.exe mangle the multi-line
+    system prompt, so prefer the claude.exe the shim wraps. CLAUDE_BIN in .env overrides.
+    """
+    import shutil
+
+    if os.getenv("CLAUDE_BIN"):
+        return os.environ["CLAUDE_BIN"]
+    found = shutil.which("claude")
+    if found and found.lower().endswith(".cmd"):
+        exe = os.path.join(os.path.dirname(found), "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")
+        if os.path.exists(exe):
+            return exe
+    return found or "claude"
+
+
 def _claude_cli(model: str, system: str, prompt: str, max_tokens: int) -> tuple[str, int, int]:
     # The CLI has no temperature/max_tokens flags; token counts are approximated.
     # --system-prompt replaces Claude Code's coding-agent prompt: without it the model, given no
@@ -188,7 +207,7 @@ def _claude_cli(model: str, system: str, prompt: str, max_tokens: int) -> tuple[
     import tempfile
 
     out = subprocess.run(
-        ["claude", "-p", "--model", model, "--output-format", "text", "--tools", "",
+        [_claude_exe(), "-p", "--model", model, "--output-format", "text", "--tools", "",
          "--system-prompt", system],
         input=prompt, capture_output=True, text=True, timeout=300, cwd=tempfile.gettempdir())
     if out.returncode != 0:

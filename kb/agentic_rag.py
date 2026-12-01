@@ -84,9 +84,37 @@ def _context(evidence: dict[str, dict]) -> str:
 def judge(question: str, evidence: dict[str, dict], history: list[dict]) -> dict:
     """Ask the fast model for a sufficiency verdict + next action. Always returns a dict with
     keys sufficient (bool), missing (str), action (str), arg (str)."""
-    # Part 3 — TODO: build the prompt (question, evidence, previous actions), call llm.chat with
-    raise NotImplementedError("TODO(Part 3): build the prompt (question, evidence, previous actions), call llm.chat with")
+    prev_actions = [
+        {
+            "step": i + 1,
+            "action": h.get("action"),
+            "arg": h.get("arg"),
+            "sufficient": h.get("sufficient"),
+            "missing": h.get("missing", ""),
+        }
+        for i, h in enumerate(history)
+    ]
 
+    user_prompt = (
+        f"Question:\n{question}\n\n"
+        f"Previous actions:\n{json.dumps(prev_actions, ensure_ascii=False)}\n\n"
+        f"Evidence so far:\n{_context(evidence) or '(empty)'}"
+    )
+
+    try:
+        raw = llm.chat(user_prompt, system=JUDGE_SYSTEM, fast=True)
+    except Exception:
+        return {
+            "sufficient": False,
+            "missing": "Judge call failed; falling back to safe stop.",
+            "action": "answer",
+            "arg": "",
+        }
+
+    verdict = _parse_verdict(raw if isinstance(raw, str) else str(raw))
+    if verdict["action"] == "search" and not verdict["arg"]:
+        verdict["arg"] = question
+    return verdict
 
 def answer(question: str, max_steps: int = 4) -> dict:
     """Run the loop. Returns {answer, pages, steps, sufficient, trace, context_tokens}.
@@ -98,8 +126,77 @@ def answer(question: str, max_steps: int = 4) -> dict:
     3. generate(question, context). Record whether the last verdict was sufficient: that is the
        signal for *selective generation* (you may abstain when it is False).
     """
-    # Part 3 — TODO: implement the loop described above
-    raise NotImplementedError("TODO(Part 3): implement the loop described above")
+    evidence: dict[str, dict] = {}
+    trace: list[dict] = []
+    seen_calls: set[tuple[str, str]] = set()
+
+    def add_items(items: list[dict]) -> int:
+        added = 0
+        for item in items:
+            cid = item.get("id")
+            if cid and cid not in evidence:
+                evidence[cid] = item
+                added += 1
+        return added
+
+    add_items(tool_search(question))
+
+    steps_taken = 0
+    for _ in range(max_steps):
+        verdict = judge(question, evidence, trace)
+        trace.append(verdict)
+        steps_taken += 1
+
+        if verdict["action"] == "answer" or verdict["sufficient"]:
+            break
+
+        action = verdict["action"]
+        arg = verdict["arg"]
+        call_key = (action, arg.strip().lower())
+
+        # Tránh lặp lại đúng một hành động + tham số đã chạy
+        if call_key in seen_calls or action not in TOOLS:
+            break
+        seen_calls.add(call_key)
+
+        new_items = TOOLS[action](arg)
+        added = add_items(new_items)
+        if added == 0:
+            break
+
+    sufficient = bool(trace[-1]["sufficient"]) if trace else False
+    context = _context(evidence)
+
+    gen_question = question
+    if not sufficient:
+        gen_question = (
+            f"{question}\n\n"
+            "(Note: The retrieved evidence may be incomplete. If the documentation does not "
+            "clearly cover this, state 'The documentation does not cover this'.)"
+        )
+
+    out = generate(gen_question, context)
+    if isinstance(out, dict):
+        answer_text = out.get("answer", "")
+        context_tokens = out.get("context_tokens", max(1, len(context) // 4))
+    else:
+        answer_text = str(out)
+        context_tokens = max(1, len(context) // 4)
+
+    pages: list[str] = []
+    for item in evidence.values():
+        slug = item.get("slug")
+        if slug and slug not in pages:
+            pages.append(slug)
+
+    return {
+        "answer": answer_text,
+        "pages": pages,
+        "steps": steps_taken,
+        "sufficient": sufficient,
+        "trace": trace,
+        "context_tokens": context_tokens,
+    }
 
 
 if __name__ == "__main__":

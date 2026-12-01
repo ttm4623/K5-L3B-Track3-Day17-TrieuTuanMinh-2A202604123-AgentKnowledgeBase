@@ -45,9 +45,83 @@ def heading_chunks(page: dict, max_chars: int = 2000) -> list[dict]:
         most ~max_chars, each piece keeping the same breadcrumb.
       * Chunk text = breadcrumb + "\\n\\n" + body. Use _chunk() to build the dict.
     """
-    # Part 2 — TODO: walk the lines, track the heading path, flush a chunk per section
-    raise NotImplementedError("TODO(Part 2): walk the lines, track the heading path, flush a chunk per section")
+    title = page["title"]
+    lines = page["markdown"].splitlines()
+    out: list[dict] = []
+    chunk_idx = 0
 
+    in_fence = False
+    # Lưu các heading cấp >= 2 dưới dạng [(level, heading_text), ...]
+    heading_stack: list[tuple[int, str]] = []
+    current_lines: list[str] = []
+
+    def make_breadcrumb() -> str:
+        parts = [title] + [h_text for _, h_text in heading_stack]
+        return " > ".join(p for p in parts if p)
+
+    def split_body(body_text: str) -> list[str]:
+        # Tách đoạn theo dòng trống, giữ nguyên cấu trúc đoạn văn / code block bên trong đoạn
+        paragraphs = re.split(r"\n\s*\n", body_text.strip())
+        paragraphs = [p.strip() for p in paragraphs if p.strip()]
+        if not paragraphs:
+            return []
+
+        pieces: list[str] = []
+        current_piece = ""
+        for para in paragraphs:
+            candidate = f"{current_piece}\n\n{para}" if current_piece else para
+            if current_piece and len(candidate) > max_chars:
+                pieces.append(current_piece)
+                current_piece = para
+            else:
+                current_piece = candidate
+        if current_piece:
+            pieces.append(current_piece)
+        return pieces
+
+    def flush_section() -> None:
+        nonlocal chunk_idx, current_lines
+        raw_body = "\n".join(current_lines).strip()
+        current_lines = []
+        if not raw_body:
+            return
+
+        breadcrumb = make_breadcrumb()
+        prefix = f"{breadcrumb}\n\n"
+        effective_max = max(200, max_chars - len(prefix))
+
+        bodies = [raw_body] if len(raw_body) <= effective_max else split_body(raw_body)
+        for piece in bodies:
+            if piece.strip():
+                out.append(_chunk(page, chunk_idx, breadcrumb, f"{prefix}{piece}"))
+                chunk_idx += 1
+
+    for line in lines:
+        if _FENCE.match(line.lstrip()):
+            in_fence = not in_fence
+            current_lines.append(line)
+            continue
+
+        if not in_fence:
+            m = _HEADING.match(line)
+            if m:
+                flush_section()
+                level = len(m.group(1))
+                heading_text = m.group(2).strip()
+                if level == 1:
+                    # H1 là page title, không lặp lại trong breadcrumb
+                    heading_stack = []
+                else:
+                    # Loại bỏ các heading có level >= level hiện tại để cập nhật đúng phân cấp
+                    while heading_stack and heading_stack[-1][0] >= level:
+                        heading_stack.pop()
+                    heading_stack.append((level, heading_text))
+                continue
+
+        current_lines.append(line)
+
+    flush_section()
+    return out
 
 def _chunk(page: dict, i: int, breadcrumb: str, text: str) -> dict:
     return {"id": f"{page['slug']}#{i}", "slug": page["slug"], "title": page["title"],
