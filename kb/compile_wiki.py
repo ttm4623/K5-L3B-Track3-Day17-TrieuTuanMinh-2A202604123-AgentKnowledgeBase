@@ -82,6 +82,18 @@ NOTES_FILE = config.OUT / "page_notes.json"
 
 
 # ------------------------------------------------------------------- 1. enrich
+def _extract_json_dict(text: str) -> dict | None:
+    m = re.search(r"```(?:json)?\s*([\s\S]*?)```", text or "", re.I)
+    s = (m.group(1) if m else (text or "")).strip()
+    i, j = s.find("{"), s.rfind("}")
+    if i == -1 or j <= i:
+        return None
+    try:
+        obj = json.loads(s[i : j + 1])
+    except json.JSONDecodeError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
 def page_notes(page: dict) -> dict:
     """Summary, topics (filtered to TOPICS, default ['examples'] for example pages else
     ['getting-started']) and facts (list of str) for one page. Use the fast tier.

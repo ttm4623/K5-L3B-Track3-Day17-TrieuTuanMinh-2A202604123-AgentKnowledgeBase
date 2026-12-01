@@ -132,6 +132,18 @@ def deterministic_layer(g: nx.MultiDiGraph, pages: list[dict]) -> None:
 
 
 # ------------------------------------------------------------------ (b) layer
+def _extract_json_array(text: str) -> list[dict]:
+    m = re.search(r"```(?:json)?\s*([\s\S]*?)```", text or "", re.I)
+    s = (m.group(1) if m else (text or "")).strip()
+    i, j = s.find("["), s.rfind("]")
+    if i == -1 or j <= i:
+        return []
+    try:
+        arr = json.loads(s[i : j + 1])
+    except json.JSONDecodeError:
+        return []
+    return [x for x in arr if isinstance(x, dict)] if isinstance(arr, list) else []
+
 def extract_triples(page: dict) -> list[dict]:
     """Call the strong model with EXTRACT_SYSTEM on one page and return only VALID triples:
     relation in RELATIONS, non-empty head/tail, evidence_ok(...) True. Unknown types become
@@ -222,7 +234,8 @@ def derived_layer(g: nx.MultiDiGraph, min_shared: int = 2) -> None:
             src_slug = d.get("source")
             if not src_slug:
                 continue
-            page_node = f"page:{src_slug}"
+            page_node = f"page:{slug}"
+            g.add_node(page_node, type="Page", label=title, title=title, section=section)
             if page_node not in g:
                 continue
             for ent in (u, v):
