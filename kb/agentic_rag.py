@@ -102,7 +102,7 @@ def judge(question: str, evidence: dict[str, dict], history: list[dict]) -> dict
     )
 
     try:
-        raw = llm.chat(user_prompt, system=JUDGE_SYSTEM, fast=True)
+        raw = llm.chat(user_prompt, system=JUDGE_SYSTEM, tier="fast", max_tokens=400)
     except Exception:
         return {
             "sufficient": False,
@@ -112,9 +112,9 @@ def judge(question: str, evidence: dict[str, dict], history: list[dict]) -> dict
         }
 
     verdict = _parse_verdict(raw if isinstance(raw, str) else str(raw))
-    if verdict["action"] == "search" and not verdict["arg"]:
-        verdict["arg"] = question
-    return verdict
+    if verdict["action"] == "answer" or verdict["sufficient"]:
+            verdict["added"] = 0
+            break
 
 def answer(question: str, max_steps: int = 4) -> dict:
     """Run the loop. Returns {answer, pages, steps, sufficient, trace, context_tokens}.
@@ -161,6 +161,7 @@ def answer(question: str, max_steps: int = 4) -> dict:
 
         new_items = TOOLS[action](arg)
         added = add_items(new_items)
+        verdict["added"] = added
         if added == 0:
             break
 
